@@ -1,29 +1,29 @@
 # instagram-mcp
 
-MCP server that wraps the Instagram Graph API (Instagram Login business flow) for a single Instagram professional account: media, publishing, comments, insights, and Direct Messages.
+Tek bir Instagram işletme hesabı için Instagram Graph API'yi (Instagram Login business akışı) saran MCP sunucusu: medya, paylaşım, yorumlar, istatistikler ve Direct Message.
 
-## Setup
+## Kurulum
 
-1. Install dependencies:
+1. Bağımlılıkları kur:
    ```
    pip install -r requirements.txt
    ```
-2. Copy `.env.example` to `.env` and fill in the values:
+2. `.env.example` dosyasını `.env` olarak kopyala ve değerleri doldur:
    ```
-   INSTAGRAM_TOKEN=              # long-lived access token
-   INSTAGRAM_USER_ID=            # Instagram-scoped user ID (from GET /me)
-   INSTAGRAM_APP_SECRET=         # Meta app's Instagram App Secret (Instagram product > API setup with Instagram login)
-   INSTAGRAM_TOKEN_EXPIRES_AT=   # Unix timestamp; leave blank on first run, the server fills it in on refresh
+   INSTAGRAM_TOKEN=              # long-lived erişim token'ı
+   INSTAGRAM_USER_ID=            # Instagram-scoped kullanıcı ID'si (GET /me'den alınır)
+   INSTAGRAM_APP_SECRET=         # Meta app'in Instagram App Secret'ı (Instagram ürünü > API setup with Instagram login)
+   INSTAGRAM_TOKEN_EXPIRES_AT=   # Unix timestamp; ilk çalıştırmada boş bırak, sunucu yenileme sırasında dolduruyor
    ```
-3. Run the server:
+3. Sunucuyu çalıştır:
    ```
    python server.py
    ```
-   It speaks MCP over stdio — point your MCP client (e.g. Claude Code / Claude Desktop config) at this command.
+   MCP protokolünü stdio üzerinden konuşuyor — MCP client'ını (ör. Claude Code / Claude Desktop config) bu komuta yönlendir.
 
-### Connecting an MCP client
+### MCP client'a bağlama
 
-Example entry for a Claude Desktop / Claude Code MCP config file:
+Claude Desktop / Claude Code MCP config dosyası için örnek girdi:
 
 ```json
 {
@@ -36,72 +36,72 @@ Example entry for a Claude Desktop / Claude Code MCP config file:
 }
 ```
 
-The server loads `.env` itself on startup (`server.py`), so no credentials need to go in the client config.
+Sunucu `.env`'i kendisi başlangıçta yüklüyor (`server.py`), bu yüzden client config'e kimlik bilgisi eklemeye gerek yok.
 
-### Typical usage flow
+### Tipik kullanım akışı
 
-A normal session looks like:
+Normal bir oturum genelde şöyle gider:
 
-1. `check_token` — confirm the token is valid before doing anything else.
-2. `get_media` — list recent posts to find a `media_id`, or `publish_photo` / `publish_video` / `publish_story_photo` to post new content.
-3. `get_comments` / `reply_to_comment` / `add_comment` — moderate or engage with comments on a post.
-4. `get_account_insights` / `get_media_insights` / `get_follower_demographics` — pull analytics.
-5. `get_conversations` → `get_messages` → `send_message` — read and reply to DMs (only to users who have already messaged the account first).
+1. `check_token` — herhangi bir şey yapmadan önce token'ın geçerli olduğunu teyit et.
+2. `get_media` — bir `media_id` bulmak için son gönderileri listele, ya da yeni içerik paylaşmak için `publish_photo` / `publish_video` / `publish_story_photo`.
+3. `get_comments` / `reply_to_comment` / `add_comment` — bir gönderideki yorumları yönet ya da etkileşime gir.
+4. `get_account_insights` / `get_media_insights` / `get_follower_demographics` — analitik verileri çek.
+5. `get_conversations` → `get_messages` → `send_message` — DM'leri oku ve yanıtla (sadece hesaba daha önce mesaj atmış kullanıcılara).
 
-You don't need to call `refresh_token` manually in normal use — every tool call above opportunistically refreshes the token first if it's within 10 days of expiring (see "Token lifecycle" below).
+Normal kullanımda `refresh_token`'ı elle çağırmana gerek yok — yukarıdaki her tool çağrısı, token'ın süresi 10 günden azsa önce onu opportunistic olarak yeniliyor (aşağıdaki "Token yaşam döngüsü"ne bak).
 
-### Getting the first token
+### İlk token'ı alma
 
-In the Meta App Dashboard, under the app's **Instagram > API setup with Instagram login** page:
-1. Assign the target Instagram account the **Instagram Tester** role (App roles > Roles), and accept the invite from the Instagram account's settings.
-2. Under "1. Generate access tokens", click **Generate token** next to the account.
-3. Put that token in `INSTAGRAM_TOKEN`, and the account ID shown there in `INSTAGRAM_USER_ID`.
-4. Call the `refresh_token` tool once (or run `auth.ensure_token_fresh()`) to populate `INSTAGRAM_TOKEN_EXPIRES_AT`.
+Meta App Dashboard'da, app'in **Instagram > API setup with Instagram login** sayfasında:
+1. Hedef Instagram hesabına **Instagram Tester** rolünü ata (App roles > Roles) ve daveti Instagram hesabının ayarlarından kabul et.
+2. "1. Generate access tokens" altında, hesabın yanındaki **Generate token**'a tıkla.
+3. O token'ı `INSTAGRAM_TOKEN`'a, orada gösterilen hesap ID'sini de `INSTAGRAM_USER_ID`'ye koy.
+4. `INSTAGRAM_TOKEN_EXPIRES_AT`'i doldurmak için `refresh_token` tool'unu bir kere çağır (ya da `auth.ensure_token_fresh()`'i çalıştır).
 
-## Token lifecycle
+## Token yaşam döngüsü
 
-- Tokens from this flow are long-lived (~60 days) but not permanent.
-- `server.py` opportunistically calls `auth.ensure_token_fresh()` before every tool call and refreshes automatically once fewer than 10 days remain, persisting the new token back to `.env`.
-- This only fires when the server is actually invoked. If the server sits unused for the whole ~60-day window, the token can still expire — in that case, repeat the "Getting the first token" steps above.
-- `check_token` reports the current status; `refresh_token` forces a refresh attempt.
+- Bu akıştan gelen token'lar long-lived (~60 gün) ama kalıcı değil.
+- `server.py`, her tool çağrısından önce opportunistic olarak `auth.ensure_token_fresh()`'i çağırıyor ve süre 10 günden az kaldığında otomatik yenileyip yeni token'ı `.env`'e geri yazıyor.
+- Bu sadece sunucu gerçekten çağrıldığında tetikleniyor. Sunucu ~60 günlük pencere boyunca hiç kullanılmazsa token yine de süresi dolabilir — bu durumda yukarıdaki "İlk token'ı alma" adımlarını tekrarla.
+- `check_token` mevcut durumu raporlar; `refresh_token` yenilemeyi zorlar.
 
-## Tools
+## Tool'lar
 
-| Tool | Description |
+| Tool | Açıklama |
 |---|---|
-| `check_token` | Report current token validity / days remaining |
-| `refresh_token` | Force a token refresh if within 10 days of expiry |
-| `get_media` | List recent media posts |
-| `get_media_detail` | Get details for one media post |
-| `publish_photo` | Publish a photo to the feed |
-| `publish_video` | Publish a video/Reel to the feed |
-| `publish_story_photo` | Publish a photo as a Story |
-| `get_comments` | List comments on a media post |
-| `reply_to_comment` | Reply to a comment |
-| `hide_comment` | Hide/unhide a comment |
-| `delete_comment` | Delete a comment |
-| `add_comment` | Add a comment to a media post |
-| `get_account_insights` | Account-level insights (impressions, reach, etc.) |
-| `get_media_insights` | Insights for a specific media post |
-| `get_follower_demographics` | Follower breakdown by age/city/country/gender |
-| `get_conversations` | List DM conversation threads |
-| `get_messages` | List messages in a DM thread |
-| `send_message` | Send a DM (only to users who have already messaged the account — Instagram does not allow cold outreach) |
+| `check_token` | Mevcut token'ın geçerliliğini / kalan gün sayısını raporlar |
+| `refresh_token` | Süresi 10 günden azsa token'ı zorla yeniler |
+| `get_media` | Son medya gönderilerini listeler |
+| `get_media_detail` | Belirli bir medya gönderisinin detaylarını getirir |
+| `publish_photo` | Feed'e fotoğraf paylaşır |
+| `publish_video` | Feed'e video/Reel paylaşır |
+| `publish_story_photo` | Fotoğrafı Story olarak paylaşır |
+| `get_comments` | Bir medya gönderisindeki yorumları listeler |
+| `reply_to_comment` | Bir yoruma yanıt verir |
+| `hide_comment` | Bir yorumu gizler/gösterir |
+| `delete_comment` | Bir yorumu siler |
+| `add_comment` | Bir medya gönderisine yorum ekler |
+| `get_account_insights` | Hesap düzeyinde istatistikler (impressions, reach, vb.) |
+| `get_media_insights` | Belirli bir medya gönderisinin istatistikleri |
+| `get_follower_demographics` | Takipçi dağılımı (yaş/şehir/ülke/cinsiyet) |
+| `get_conversations` | DM konuşma thread'lerini listeler |
+| `get_messages` | Bir DM thread'indeki mesajları listeler |
+| `send_message` | DM gönderir (sadece hesaba daha önce mesaj atmış kullanıcılara — Instagram soğuk mesaja izin vermiyor) |
 
-## Testing
+## Test
 
 ```
 pip install -r requirements-dev.txt
 pytest
 ```
 
-The test suite mocks all Instagram API calls (via `respx`) and uses dummy credentials — it never touches your real `.env` or the live API. It covers:
-- `auth.py` — expiry calculation, when a refresh is skipped vs. triggered, and that a failed refresh raises instead of failing silently.
-- `graph.py` — request building (auth param, JSON body) and error handling.
-- `tools/*.py` — each tool's request shape and response handling, including the photo/video/story publish-and-poll flow.
-- `server.py` — tool dispatch, and that the pre-call token check doesn't block other tools if it fails.
+Test suite tüm Instagram API çağrılarını (`respx` ile) mock'luyor ve sahte kimlik bilgileri kullanıyor — gerçek `.env`'ine ya da canlı API'ye hiç dokunmuyor. Kapsadıkları:
+- `auth.py` — süre hesaplama, yenilemenin ne zaman atlandığı/tetiklendiği, başarısız bir yenilemenin sessizce yutulmak yerine hata fırlatması.
+- `graph.py` — istek kurulumu (auth parametresi, JSON gövde) ve hata yönetimi.
+- `tools/*.py` — her tool'un istek şekli ve yanıt işleme mantığı, fotoğraf/video/story paylaşıp-bekleme akışı dahil.
+- `server.py` — tool dispatch'i, ve çağrı öncesi token kontrolünün başarısız olsa bile diğer tool'ları engellemediği.
 
-## Notes
+## Notlar
 
-- Required permissions: `instagram_business_basic`, `instagram_business_manage_messages`, `instagram_business_content_publish`, `instagram_business_manage_insights`, `instagram_business_manage_comments`.
-- `.env` holds a live access token — never commit it. `.gitignore` already excludes it.
+- Gerekli izinler: `instagram_business_basic`, `instagram_business_manage_messages`, `instagram_business_content_publish`, `instagram_business_manage_insights`, `instagram_business_manage_comments`.
+- `.env` canlı bir erişim token'ı içeriyor — asla commit etme. `.gitignore` zaten hariç tutuyor.
